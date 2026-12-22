@@ -257,6 +257,24 @@ impl TextInput {
         cx.notify();
     }
 
+    /// Select a byte range (e.g. the base name of a file before its
+    /// extension) without changing the text. Offsets clamp to char boundaries.
+    pub fn select_range(&mut self, start: usize, end: usize, cx: &mut Context<Self>) {
+        let mut start = start.min(self.content.len());
+        while start > 0 && !self.content.is_char_boundary(start) {
+            start -= 1;
+        }
+        let mut end = end.clamp(start, self.content.len());
+        while end < self.content.len() && !self.content.is_char_boundary(end) {
+            end += 1;
+        }
+        self.selected_range = start..end;
+        self.selection_reversed = false;
+        self.marked_range = None;
+        self.reset_blink();
+        cx.notify();
+    }
+
     fn left(&mut self, _: &Left, window: &mut Window, cx: &mut Context<Self>) {
         if self.selected_range.is_empty() {
             self.move_to(self.previous_boundary(self.cursor_offset()), window, cx);

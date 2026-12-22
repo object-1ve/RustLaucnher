@@ -131,6 +131,15 @@ impl OopsLauncher {
                 cx.listener(|this, _, _, cx| this.navigate_explorer_current(cx)),
             ))
             .child(explorer_button(
+                "explorer-home",
+                "🏠",
+                can_up,
+                theme,
+                cx.listener(|this, _, _, cx| {
+                    this.navigate_explorer(String::new(), true, cx);
+                }),
+            ))
+            .child(explorer_button(
                 "explorer-favorites-toggle",
                 if self.explorer_favorites_open {
                     "★ 收藏 ▴"

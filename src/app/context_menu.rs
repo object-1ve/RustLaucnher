@@ -247,6 +247,23 @@ impl OopsLauncher {
                     }))
                     .into_any_element(),
                 );
+                if is_dir {
+                    items.push(sep(theme));
+                    let p = path.clone();
+                    items.push(
+                        ctx_item("ctx-new-in-dir-file", "新建文件", None, false, true, theme, cx.listener(move |this, _, window, cx| {
+                            this.open_create_explorer_item(ExplorerCreateKind::File, p.clone(), window, cx);
+                        }))
+                        .into_any_element(),
+                    );
+                    let p = path.clone();
+                    items.push(
+                        ctx_item("ctx-new-in-dir-folder", "新建文件夹", None, false, true, theme, cx.listener(move |this, _, window, cx| {
+                            this.open_create_explorer_item(ExplorerCreateKind::Folder, p.clone(), window, cx);
+                        }))
+                        .into_any_element(),
+                    );
+                }
                 let p = path.clone();
                 items.push(
                     ctx_item("ctx-copy-path", "复制路径", None, false, true, theme, cx.listener(move |this, _, _, cx| {
@@ -318,6 +335,14 @@ impl OopsLauncher {
                         .into_any_element(),
                     );
                 }
+                items.push(sep(theme));
+                items.push(
+                    ctx_item("ctx-calc-all", "计算全部文件大小", None, false, true, theme, cx.listener(|this, _, _, cx| {
+                        this.context_menu = None;
+                        this.explorer_calculate_all_sizes(cx);
+                    }))
+                    .into_any_element(),
+                );
             }
             ContextTarget::ExplorerEmpty => {
                 let parent = self.explorer.current_path.clone();
@@ -371,6 +396,14 @@ impl OopsLauncher {
                             cx.notify();
                         }),
                     )
+                    .into_any_element(),
+                );
+                items.push(sep(theme));
+                items.push(
+                    ctx_item("ctx-calc-all", "计算全部文件大小", None, false, true, theme, cx.listener(|this, _, _, cx| {
+                        this.context_menu = None;
+                        this.explorer_calculate_all_sizes(cx);
+                    }))
                     .into_any_element(),
                 );
             }

@@ -180,13 +180,24 @@ impl OopsLauncher {
         cx: &mut Context<Self>,
     ) {
         self.context_menu = None;
+        let default_name = match kind {
+            ExplorerCreateKind::File => "新建文本文档.txt",
+            ExplorerCreateKind::Folder => "新建文件夹",
+        };
+        let select_end = if kind == ExplorerCreateKind::File {
+            default_name.rfind('.').unwrap_or(default_name.len())
+        } else {
+            default_name.len()
+        };
         self.open_modal_with_input(
             Modal::CreateExplorerItem { kind, parent },
             self.dialog_input.clone(),
-            "",
+            default_name,
             window,
             cx,
         );
+        self.dialog_input
+            .update(cx, |input, cx| input.select_range(0, select_end, cx));
     }
 
     pub(super) fn choose_category_picker(

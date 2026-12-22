@@ -194,8 +194,22 @@ impl OopsLauncher {
         self.context_menu = None;
         self.explorer_selected = Some(path.to_string());
         self.explorer_renaming = Some(path.to_string());
-        self.rename_input
-            .update(cx, |input, cx| input.set_content(name, cx));
+        let is_dir = self
+            .explorer
+            .entries
+            .iter()
+            .find(|entry| entry.path == path)
+            .map(|entry| entry.is_dir())
+            .unwrap_or_else(|| Path::new(path).is_dir());
+        let select_end = if is_dir {
+            name.len()
+        } else {
+            name.rfind('.').filter(|&index| index > 0).unwrap_or(name.len())
+        };
+        self.rename_input.update(cx, |input, cx| {
+            input.set_content(name, cx);
+            input.select_range(0, select_end, cx);
+        });
         self.defer_focus(self.rename_input.clone(), window, cx);
         cx.notify();
     }
@@ -240,9 +254,9 @@ impl OopsLauncher {
                 match result {
                     Ok(new_path) => {
                         this.toast_success("重命名成功", cx);
+                        this.navigate_explorer_current(cx);
                         this.explorer_highlight = Some(new_path.clone());
                         this.explorer_selected = Some(new_path);
-                        this.navigate_explorer_current(cx);
                     }
                     Err(err) => this.toast_error(format!("重命名失败: {err}"), cx),
                 }
@@ -278,6 +292,7 @@ impl OopsLauncher {
         name: String,
         cx: &mut Context<Self>,
     ) {
+        let parent_for_nav = parent.clone();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_spawn(async move {
@@ -298,9 +313,15 @@ impl OopsLauncher {
                             },
                             cx,
                         );
+                        let same_dir = normalize_path_key(&parent_for_nav)
+                            == normalize_path_key(&this.explorer.current_path);
+                        if same_dir {
+                            this.navigate_explorer_current(cx);
+                        } else {
+                            this.navigate_explorer(parent_for_nav.clone(), true, cx);
+                        }
                         this.explorer_highlight = Some(new_path.clone());
                         this.explorer_selected = Some(new_path);
-                        this.navigate_explorer_current(cx);
                     }
                     Err(err) => this.toast_error(format!("创建失败: {err}"), cx),
                 }
@@ -450,6 +471,57 @@ impl OopsLauncher {
             });
         })
         .detach();
+    }
+
+    pub(super) fn explorer_calculate_all_sizes(&mut self, cx: &mut Context<Self>) {
+        self.context_menu = None;
+        let mut dirs: Vec<String> = self
+            .explorer
+            .entries
+            .iter()
+            .filter(|entry| entry.is_dir() && !entry.is_reparse_point.unwrap_or(false))
+            .map(|entry| entry.path.clone())
+            .collect();
+        dirs.sort();
+        dirs.dedup();
+        if dirs.is_empty() {
+            self.toast_info("当前目录没有可计算的文件夹", cx);
+            cx.notify();
+            return;
+        }
+        self.toast_info(format!("正在计算 {} 个文件夹的大小…", dirs.len()), cx);
+        let storage = self.storage.clone();
+        cx.spawn(async move |this, cx| {
+            let results = cx
+                .background_spawn(async move {
+                    dirs.into_iter()
+                        .map(|path| {
+                            let size = platform::get_dir_size(Path::new(&path));
+                            let _ = storage.save_folder_size(&path, size);
+                            (path, size)
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                for (path, size) in &results {
+                    this.folder_sizes.insert(path.clone(), *size);
+                    for entry in &mut this.explorer.entries {
+                        if entry.path == *path {
+                            entry.size = *size;
+                            entry.dir_size_calculated = Some(true);
+                        }
+                    }
+                }
+                this.toast_success(
+                    format!("已计算 {} 个文件夹的大小", results.len()),
+                    cx,
+                );
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     pub(super) fn explorer_open_current_in_system(&mut self, cx: &mut Context<Self>) {
