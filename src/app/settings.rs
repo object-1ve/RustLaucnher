@@ -432,8 +432,8 @@ impl OopsLauncher {
                     ))
                     .child(setting_row(
                         theme,
-                        "关闭窗口时隐藏到后台",
-                        "点击关闭按钮隐藏主窗口而不是退出；可用「显示/隐藏」全局快捷键唤回",
+                        "关闭窗口时最小化到系统托盘",
+                        "点击关闭按钮隐藏到系统托盘后台；单击托盘图标或使用「显示/隐藏」快捷键唤回",
                         switch(
                             "set-min-tray",
                             minimize_to_tray,

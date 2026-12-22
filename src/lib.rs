@@ -4,5 +4,7 @@ pub mod icon;
 pub mod input;
 pub mod model;
 pub mod platform;
+pub mod single_instance;
 pub mod storage;
 pub mod theme;
+pub mod tray;

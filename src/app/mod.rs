@@ -438,6 +438,7 @@ impl OopsLauncher {
 
     /// Called once after the view is mounted in its window.
     pub fn startup(&mut self, cx: &mut Context<Self>) {
+        crate::tray::spawn(self.hwnd);
         if self.settings.general.hide_taskbar {
             let _ = crate::platform::set_skip_taskbar(self.hwnd, true);
         }

@@ -23,6 +23,9 @@ fn window_hwnd(_window: &gpui::Window) -> isize {
 }
 
 fn main() {
+    if !oops_launcher::single_instance::acquire_or_signal() {
+        return;
+    }
     let start_minimized = std::env::args().any(|arg| arg == "--minimized");
 
     application().run(move |cx: &mut App| {

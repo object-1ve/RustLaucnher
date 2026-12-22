@@ -16,39 +16,54 @@ impl OopsLauncher {
                     .timer(Duration::from_millis(110))
                     .await;
                 let counts = crate::hotkeys::take_counts();
+                let show_from_tray = crate::tray::take_show_request();
+                let exit_from_tray = crate::tray::take_exit_request();
                 let updated = this.update(cx, |this, cx| {
-                    let previous = this.hotkey_seen;
-                    if counts == previous {
+                    if exit_from_tray {
+                        this.quit_app(cx);
                         return;
                     }
-                    this.hotkey_seen = counts;
-                    let fired = |index: usize| counts[index] > previous[index];
-                    if fired(crate::hotkeys::SHOW_HIDE) {
-                        if platform::is_hwnd_visible(this.hwnd) {
-                            platform::hide_hwnd(this.hwnd);
-                        } else {
-                            platform::show_and_focus_hwnd(this.hwnd);
+                    if show_from_tray {
+                        platform::show_and_focus_hwnd(this.hwnd);
+                    }
+                    let previous = this.hotkey_seen;
+                    let counts_changed = counts != previous;
+                    let mut notify = show_from_tray;
+                    if counts_changed {
+                        this.hotkey_seen = counts;
+                        let fired = |index: usize| counts[index] > previous[index];
+                        if fired(crate::hotkeys::SHOW_HIDE) {
+                            if platform::is_hwnd_visible(this.hwnd) {
+                                platform::hide_hwnd(this.hwnd);
+                            } else {
+                                platform::show_and_focus_hwnd(this.hwnd);
+                            }
+                            notify = true;
+                        }
+                        if fired(crate::hotkeys::COPY_TIME) {
+                            let text = chrono::Local::now()
+                                .format("%Y-%m-%d_%H-%M-%S")
+                                .to_string();
+                            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                            this.toast_success(format!("时间已复制: {text}"), cx);
+                            notify = true;
+                        }
+                        if fired(crate::hotkeys::TEST_NOTIFICATION) {
+                            this.toast_info(
+                                format!(
+                                    "OopsLauncher 通知测试 · {}",
+                                    chrono::Local::now().format("%H:%M:%S")
+                                ),
+                                cx,
+                            );
+                            notify = true;
                         }
                     }
-                    if fired(crate::hotkeys::COPY_TIME) {
-                        let text = chrono::Local::now()
-                            .format("%Y-%m-%d_%H-%M-%S")
-                            .to_string();
-                        cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                        this.toast_success(format!("时间已复制: {text}"), cx);
+                    if notify {
+                        cx.notify();
                     }
-                    if fired(crate::hotkeys::TEST_NOTIFICATION) {
-                        this.toast_info(
-                            format!(
-                                "OopsLauncher 通知测试 · {}",
-                                chrono::Local::now().format("%H:%M:%S")
-                            ),
-                            cx,
-                        );
-                    }
-                    cx.notify();
                 });
-                if updated.is_err() {
+                if updated.is_err() || exit_from_tray {
                     break;
                 }
             }
