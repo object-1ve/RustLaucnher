@@ -52,6 +52,36 @@ impl OopsLauncher {
         }
     }
 
+    pub(super) fn adjust_css_metric(&mut self, key: &'static str, delta: f32, cx: &mut Context<Self>) {
+        use crate::model::{parse_css_number, parse_css_px};
+        let css = &mut self.settings.appearance.css;
+        match key {
+            "border_radius" => {
+                let next = (parse_css_px(&css.border_radius, 4.0) + delta).clamp(0.0, 12.0);
+                css.border_radius = format!("{next:.0}px");
+            }
+            "item_margin" => {
+                let next = (parse_css_px(&css.item_margin, 4.0) + delta).clamp(0.0, 16.0);
+                css.item_margin = format!("{next:.0}px");
+            }
+            "item_padding" => {
+                let next = (parse_css_px(&css.item_padding, 8.0) + delta).clamp(0.0, 16.0);
+                css.item_padding = format!("{next:.0}px");
+            }
+            "font_size" => {
+                let next = (parse_css_px(&css.font_size, 13.0) + delta).clamp(10.0, 18.0);
+                css.font_size = format!("{next:.0}px");
+            }
+            "line_height" => {
+                let next = (parse_css_number(&css.line_height, 1.4) + delta).clamp(1.0, 2.0);
+                css.line_height = format!("{next:.1}");
+            }
+            _ => return,
+        }
+        self.save_settings(cx);
+        cx.notify();
+    }
+
     pub(super) fn set_sidebar_width(&mut self, width: f32, cx: &mut Context<Self>) {
         let width = width.clamp(120.0, 260.0);
         if (self.settings.appearance.sidebar_width - width).abs() > 0.01 {

@@ -293,6 +293,28 @@ pub struct CssSettings {
     pub line_height: String,
 }
 
+/// Parse a CSS pixel value such as `"8px"` or `" 12 "`, falling back to the
+/// default for malformed input. Used for launcher item styling settings that
+/// come from the original Tauri app's `settings.json`.
+pub fn parse_css_px(raw: &str, default: f32) -> f32 {
+    raw.trim()
+        .trim_end_matches("px")
+        .trim()
+        .parse::<f32>()
+        .ok()
+        .filter(|value| value.is_finite())
+        .unwrap_or(default)
+}
+
+/// Parse a unitless CSS value such as line-height `"1.4"`.
+pub fn parse_css_number(raw: &str, default: f32) -> f32 {
+    raw.trim()
+        .parse::<f32>()
+        .ok()
+        .filter(|value| value.is_finite())
+        .unwrap_or(default)
+}
+
 impl Default for CssSettings {
     fn default() -> Self {
         Self {
@@ -456,6 +478,16 @@ mod tests {
         assert_eq!(settings.appearance.icon_size, 64.0);
         assert_eq!(settings.appearance.sidebar_width, 260.0);
         assert_eq!(settings.shortcuts.copy_time, "Alt+T");
+    }
+
+    #[test]
+    fn css_metric_parsers_handle_units_and_invalid_values() {
+        assert_eq!(parse_css_px("8px", 4.0), 8.0);
+        assert_eq!(parse_css_px(" 12 ", 4.0), 12.0);
+        assert_eq!(parse_css_px("", 4.0), 4.0);
+        assert_eq!(parse_css_px("NaN", 4.0), 4.0);
+        assert_eq!(parse_css_number("1.4", 1.2), 1.4);
+        assert_eq!(parse_css_number("bogus", 1.2), 1.2);
     }
 
     #[test]

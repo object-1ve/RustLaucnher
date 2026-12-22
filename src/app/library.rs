@@ -7,7 +7,9 @@ use gpui::{
 
 use super::drag::{LauncherDrag, LauncherDragPreview};
 use super::{ContextTarget, OopsLauncher};
-use crate::model::{FILE_EXPLORER, FileInfo, START_MENU};
+use crate::model::{
+    FILE_EXPLORER, FileInfo, START_MENU, parse_css_number, parse_css_px,
+};
 use crate::theme::Theme;
 
 impl OopsLauncher {
@@ -466,6 +468,7 @@ impl OopsLauncher {
     ) -> Div {
         let theme = self.theme();
         let is_list = self.settings.appearance.item_layout == "list";
+        let item_margin = parse_css_px(&self.settings.appearance.css.item_margin, 4.0).clamp(0., 16.);
         let mut section = div().flex().flex_col().mb(px(14.));
         if let Some(label) = label {
             section = section.child(
@@ -483,9 +486,17 @@ impl OopsLauncher {
             );
         }
         let mut row = if is_list {
-            div().flex().flex_col().w_full().gap(px(2.))
+            div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .gap(px(2. + item_margin))
         } else {
-            div().flex().flex_wrap().items_start().gap(px(4.))
+            div()
+                .flex()
+                .flex_wrap()
+                .items_start()
+                .gap(px(4. + item_margin * 1.5))
         };
         for file in files {
             row = row.child(self.render_library_item(file, theme, cx));
@@ -502,6 +513,12 @@ impl OopsLauncher {
         let is_list = self.settings.appearance.item_layout == "list";
         let icon_size = self.settings.appearance.icon_size.clamp(32., 128.);
         let show_name = self.settings.appearance.show_file_name;
+        let css = &self.settings.appearance.css;
+        let item_radius = parse_css_px(&css.border_radius, 8.0).clamp(0., 20.);
+        let item_padding = parse_css_px(&css.item_padding, 8.0).clamp(0., 24.);
+        let item_font_size = parse_css_px(&css.font_size, 13.0).clamp(10., 20.);
+        let item_line_height = parse_css_number(&css.line_height, 1.4).clamp(1.0, 2.0);
+        let pad_half = item_padding * 0.5;
         let id = file.id.clone();
         let id_for_open = file.id.clone();
         let id_for_menu = file.id.clone();
@@ -530,11 +547,11 @@ impl OopsLauncher {
                 .id(SharedString::from(format!("lib-row-{}", file.id)))
                 .w_full()
                 .h(px(42.))
-                .px(px(10.))
+                .px(px(8. + pad_half))
                 .flex()
                 .items_center()
                 .gap(px(10.))
-                .rounded(px(8.))
+                .rounded(px(item_radius))
                 .cursor_pointer()
                 .hover(|style| style.bg(rgb(theme.hover)))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -567,7 +584,7 @@ impl OopsLauncher {
                         .gap(px(1.))
                         .child(
                             div()
-                                .text_size(px(13.))
+                                .text_size(px(item_font_size))
                                 .text_color(rgb(theme.text))
                                 .truncate()
                                 .child(title),
@@ -614,20 +631,26 @@ impl OopsLauncher {
                 })
             })
         } else {
-            let tile_w = (icon_size + 38.0).max(92.0);
-            let tile_h = if show_name { icon_size + 42.0 } else { icon_size + 18.0 };
+            let tile_w = (icon_size + 38.0).max(92.0) + pad_half * 0.8;
+            let line_px = item_font_size * item_line_height;
+            let tile_h = if show_name {
+                (icon_size + 42.0 + (line_px - 18.2) * 2.0 + (item_padding - 8.0) * 0.5)
+                    .max(icon_size + 24.0)
+            } else {
+                icon_size + 18.0
+            };
             let mut item = div()
                 .id(SharedString::from(format!("lib-tile-{}", file.id)))
                 .relative()
                 .w(px(tile_w))
                 .h(px(tile_h))
-                .px(px(6.))
-                .pt(px(9.))
+                .px(px(4. + pad_half))
+                .pt(px(6. + pad_half * 0.5))
                 .flex()
                 .flex_col()
                 .items_center()
                 .gap(px(5.))
-                .rounded(px(10.))
+                .rounded(px(item_radius))
                 .cursor_pointer()
                 .hover(|style| style.bg(rgb(theme.hover)))
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -654,8 +677,8 @@ impl OopsLauncher {
                 item = item.child(
                     div()
                         .w_full()
-                        .text_size(px(12.))
-                        .line_height(px(15.))
+                        .text_size(px(item_font_size))
+                        .line_height(px(line_px))
                         .text_center()
                         .text_color(rgb(theme.text))
                         .line_clamp(2)

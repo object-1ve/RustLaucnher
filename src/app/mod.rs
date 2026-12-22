@@ -775,10 +775,6 @@ impl OopsLauncher {
         let mut seen = HashSet::new();
         let mut results = Vec::new();
         for file in &self.files {
-            let key = normalize_path_key(&file.path);
-            if !key.is_empty() && !seen.insert(key) {
-                continue;
-            }
             let display = file.title().to_lowercase();
             let name = file.name.to_lowercase();
             let notes = file.notes.as_deref().unwrap_or("").to_lowercase();
@@ -795,6 +791,10 @@ impl OopsLauncher {
                 None
             };
             if let Some(reason) = reason {
+                let key = normalize_path_key(&file.path);
+                if !key.is_empty() && !seen.insert(key) {
+                    continue;
+                }
                 results.push(SearchHit {
                     category_name: self.category_name(file.category_id()),
                     file: file.clone(),

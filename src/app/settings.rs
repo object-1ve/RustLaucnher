@@ -6,6 +6,7 @@ use gpui::{
 };
 
 use super::{OopsLauncher, SettingsTab};
+use crate::model::{parse_css_number, parse_css_px};
 use crate::theme::{InputPalette, Theme};
 
 fn card(theme: Theme, label: &'static str, children: impl IntoElement) -> Div {
@@ -514,6 +515,11 @@ impl OopsLauncher {
         let is_list = appearance.item_layout == "list";
         let show_name = appearance.show_file_name;
         let transparency = appearance.transparency;
+        let css_radius = parse_css_px(&appearance.css.border_radius, 4.0);
+        let css_margin = parse_css_px(&appearance.css.item_margin, 4.0);
+        let css_padding = parse_css_px(&appearance.css.item_padding, 8.0);
+        let css_font = parse_css_px(&appearance.css.font_size, 13.0);
+        let css_line = parse_css_number(&appearance.css.line_height, 1.4);
 
         let light_selected = !is_dark;
         let mut theme_cards = div().flex().gap(px(12.));
@@ -781,6 +787,108 @@ impl OopsLauncher {
                         ),
                     )),
             ))
+            .child(card(
+                theme,
+                "启动项样式",
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(setting_row(
+                        theme,
+                        "边框圆角",
+                        "启动项悬停底板的圆角，兼容原版 border-radius",
+                        stepper(
+                            "css-radius-dec",
+                            "css-radius-inc",
+                            css_radius > 0.01,
+                            css_radius < 11.99,
+                            format!("{css_radius:.0} px"),
+                            theme,
+                            cx.listener(|this, _, _, cx| {
+                                this.adjust_css_metric("border_radius", -1.0, cx)
+                            }),
+                            cx.listener(|this, _, _, cx| {
+                                this.adjust_css_metric("border_radius", 1.0, cx)
+                            }),
+                        ),
+                    ))
+                    .child(setting_row(
+                        theme,
+                        "项目间距",
+                        "启动项之间的间隔，兼容原版 item-margin",
+                        stepper(
+                            "css-margin-dec",
+                            "css-margin-inc",
+                            css_margin > 0.01,
+                            css_margin < 15.99,
+                            format!("{css_margin:.0} px"),
+                            theme,
+                            cx.listener(|this, _, _, cx| {
+                                this.adjust_css_metric("item_margin", -2.0, cx)
+                            }),
+                            cx.listener(|this, _, _, cx| {
+                                this.adjust_css_metric("item_margin", 2.0, cx)
+                            }),
+                        ),
+                    ))
+                    .child(setting_row(
+                        theme,
+                        "项目内边距",
+                        "启动项内容的内边距，兼容原版 item-padding",
+                        stepper(
+                            "css-padding-dec",
+                            "css-padding-inc",
+                            css_padding > 0.01,
+                            css_padding < 15.99,
+                            format!("{css_padding:.0} px"),
+                            theme,
+                            cx.listener(|this, _, _, cx| {
+                                this.adjust_css_metric("item_padding", -2.0, cx)
+                            }),
+                            cx.listener(|this, _, _, cx| {
+                                this.adjust_css_metric("item_padding", 2.0, cx)
+                            }),
+                        ),
+                    ))
+                    .child(setting_row(
+                        theme,
+                        "名称字号",
+                        "启动项显示名的字体大小，兼容原版 font-size",
+                        stepper(
+                            "css-font-dec",
+                            "css-font-inc",
+                            css_font > 10.01,
+                            css_font < 17.99,
+                            format!("{css_font:.0} px"),
+                            theme,
+                            cx.listener(|this, _, _, cx| {
+                                this.adjust_css_metric("font_size", -1.0, cx)
+                            }),
+                            cx.listener(|this, _, _, cx| {
+                                this.adjust_css_metric("font_size", 1.0, cx)
+                            }),
+                        ),
+                    ))
+                    .child(setting_row(
+                        theme,
+                        "名称行高",
+                        "启动项显示名的行高倍数，兼容原版 line-height",
+                        stepper(
+                            "css-line-dec",
+                            "css-line-inc",
+                            css_line > 1.01,
+                            css_line < 1.99,
+                            format!("{css_line:.1}"),
+                            theme,
+                            cx.listener(|this, _, _, cx| {
+                                this.adjust_css_metric("line_height", -0.1, cx)
+                            }),
+                            cx.listener(|this, _, _, cx| {
+                                this.adjust_css_metric("line_height", 0.1, cx)
+                            }),
+                        ),
+                    )),
+            ))
     }
 
     fn render_settings_shortcuts(&self, theme: Theme, cx: &mut Context<Self>) -> Div {
@@ -796,7 +904,7 @@ impl OopsLauncher {
             ),
             (
                 "复制当前时间",
-                "将当前时间以 YYYY-MM-DD_HH-MM-SS 格式写入剪贴板",
+                "将当前时间以 YYYY-MM-DD_HH-MM-SS 格式写入剪贴板并发送系统通知",
                 "copy-time",
                 &shortcuts.copy_time,
                 &["Alt+T", "Ctrl+Alt+T", "Alt+Shift+T"],
@@ -804,7 +912,7 @@ impl OopsLauncher {
             ),
             (
                 "测试通知",
-                "触发一条应用内通知测试消息",
+                "触发一条系统通知气泡与应用内提示",
                 "test-notify",
                 &shortcuts.test_notification,
                 &["Ctrl+Alt+N", "Ctrl+Shift+N"],
