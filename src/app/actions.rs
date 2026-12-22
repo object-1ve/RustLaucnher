@@ -111,6 +111,8 @@ impl OopsLauncher {
         self.context_menu = None;
         self.explorer_renaming = None;
         self.search_open = false;
+        self.locating_file_id = None;
+        self.locate_seq = self.locate_seq.wrapping_add(1);
         let changed = self.state.current_category != id;
         self.state.current_category = id.clone();
         if changed {
@@ -568,10 +570,58 @@ impl OopsLauncher {
             self.close_search(window, cx);
         }
         if category == START_MENU || self.is_custom_category(&category) {
-            self.switch_category(category, window, cx);
+            self.switch_category(category.clone(), window, cx);
         } else {
             self.focus_root(window, cx);
         }
+        if self.state.current_category != category {
+            return;
+        }
+
+        // Scroll to the section containing the item, then flash-highlight the
+        // exact card so the located entry is easy to spot (1600 ms).
+        let (pinned, groups) = self.visible_sections();
+        let mut child_index = 0usize;
+        let mut found = false;
+        if !pinned.is_empty() {
+            if pinned.iter().any(|entry| entry.id == file_id) {
+                self.content_scroll.scroll_to_item(0);
+                found = true;
+            }
+            child_index += 1;
+        }
+        if !found {
+            for group in groups {
+                if group.files.is_empty() {
+                    continue;
+                }
+                if group.files.iter().any(|entry| entry.id == file_id) {
+                    self.content_scroll.scroll_to_item(child_index);
+                    break;
+                }
+                child_index += 1;
+            }
+        }
+
+        self.locate_seq = self.locate_seq.wrapping_add(1);
+        let seq = self.locate_seq;
+        self.locating_file_id = Some(file_id.to_string());
+        let target_id = file_id.to_string();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(1600))
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                if this.locate_seq == seq
+                    && this.locating_file_id.as_deref() == Some(target_id.as_str())
+                {
+                    this.locating_file_id = None;
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
     }
 
     pub(super) fn toggle_pin(&mut self, file_id: &str, cx: &mut Context<Self>) {

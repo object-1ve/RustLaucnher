@@ -524,6 +524,7 @@ impl OopsLauncher {
         let id_for_menu = file.id.clone();
         let missing = !file.exists;
         let pinned = file.is_pinned();
+        let locating = self.locating_file_id.as_deref() == Some(file.id.as_str());
         let title = file.title().to_string();
         let open_count = file.open_count();
         let args = file.args.clone();
@@ -572,6 +573,9 @@ impl OopsLauncher {
                 );
             if missing {
                 item = item.opacity(0.55);
+            }
+            if locating {
+                item = item.bg(rgb(theme.active));
             }
             let item = item
                 .child(self.file_icon_for(&file, 28.))
@@ -671,6 +675,9 @@ impl OopsLauncher {
                 );
             if missing {
                 item = item.opacity(0.55);
+            }
+            if locating {
+                item = item.bg(rgb(theme.active));
             }
             item = item.child(self.file_icon_for(&file, icon_size));
             if show_name {

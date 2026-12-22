@@ -113,7 +113,7 @@ impl OopsLauncher {
         cx.notify();
     }
 
-    fn autostart_args(&self) -> Vec<String> {
+    pub(super) fn autostart_args(&self) -> Vec<String> {
         if self.settings.general.auto_start_minimized {
             vec!["--minimized".to_string()]
         } else {

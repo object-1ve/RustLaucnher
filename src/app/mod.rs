@@ -244,6 +244,8 @@ pub struct OopsLauncher {
 
     pub(super) toast: Option<Toast>,
     pub(super) toast_seq: u64,
+    pub(super) locating_file_id: Option<String>,
+    pub(super) locate_seq: u64,
     pub(super) drag_over: bool,
     pub(super) refreshing_start_menu: bool,
     pub(super) existence_gen: u64,
@@ -366,6 +368,8 @@ impl OopsLauncher {
             icon_batch_active: false,
             toast: None,
             toast_seq: 0,
+            locating_file_id: None,
+            locate_seq: 0,
             drag_over: false,
             refreshing_start_menu: false,
             existence_gen: 0,
@@ -455,9 +459,34 @@ impl OopsLauncher {
             self.refresh_start_menu(cx);
         }
         self.check_current_existence(cx);
-        self.spawn_autostart_state_probe(cx);
+        self.sync_autostart_at_startup(cx);
         self.apply_hotkeys(cx);
         self.spawn_hotkey_poll(cx);
+    }
+
+    /// Keep the logon scheduled task consistent with settings: re-register
+    /// when enabled (updating the executable path/args and clearing the legacy
+    /// Run entry), disable when the setting is off, mirroring the Tauri app.
+    pub(super) fn sync_autostart_at_startup(&mut self, cx: &mut Context<Self>) {
+        let auto_start = self.settings.general.auto_start;
+        let args = self.autostart_args();
+        cx.spawn(async move |this, cx| {
+            let enabled = cx
+                .background_spawn(async move {
+                    if auto_start {
+                        let _ = crate::platform::autostart_enable(&args);
+                    } else if crate::platform::autostart_is_enabled() {
+                        let _ = crate::platform::autostart_disable();
+                    }
+                    crate::platform::autostart_is_enabled()
+                })
+                .await;
+            let _ = this.update(cx, |this, cx| {
+                this.autostart_task_present = enabled;
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     pub(super) fn spawn_autostart_state_probe(&mut self, cx: &mut Context<Self>) {
