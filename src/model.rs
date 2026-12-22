@@ -269,27 +269,27 @@ impl Default for AppearanceSettings {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct CssSettings {
-    #[serde(alias = "primaryColor")]
+    #[serde(alias = "primary_color")]
     pub primary_color: String,
-    #[serde(alias = "secondaryColor")]
+    #[serde(alias = "secondary_color")]
     pub secondary_color: String,
-    #[serde(alias = "backgroundColor")]
+    #[serde(alias = "background_color")]
     pub background_color: String,
-    #[serde(alias = "textColor")]
+    #[serde(alias = "text_color")]
     pub text_color: String,
-    #[serde(alias = "borderColor")]
+    #[serde(alias = "border_color")]
     pub border_color: String,
-    #[serde(alias = "hoverColor")]
+    #[serde(alias = "hover_color")]
     pub hover_color: String,
-    #[serde(alias = "borderRadius")]
+    #[serde(alias = "border_radius")]
     pub border_radius: String,
-    #[serde(alias = "itemMargin")]
+    #[serde(alias = "item_margin")]
     pub item_margin: String,
-    #[serde(alias = "itemPadding")]
+    #[serde(alias = "item_padding")]
     pub item_padding: String,
-    #[serde(alias = "fontSize")]
+    #[serde(alias = "font_size")]
     pub font_size: String,
-    #[serde(alias = "lineHeight")]
+    #[serde(alias = "line_height")]
     pub line_height: String,
 }
 
@@ -456,6 +456,27 @@ mod tests {
         assert_eq!(settings.appearance.icon_size, 64.0);
         assert_eq!(settings.appearance.sidebar_width, 260.0);
         assert_eq!(settings.shortcuts.copy_time, "Alt+T");
+    }
+
+    #[test]
+    fn css_settings_read_old_camel_and_snake_case_and_write_camel() {
+        let camel: Settings = serde_json::from_str(
+            r##"{"appearance":{"css":{"primaryColor":"#42A1FF","borderRadius":"6px"}}}"##,
+        )
+        .unwrap();
+        assert_eq!(camel.appearance.css.primary_color, "#42A1FF");
+        assert_eq!(camel.appearance.css.border_radius, "6px");
+
+        let snake: Settings = serde_json::from_str(
+            r##"{"appearance":{"css":{"primary_color":"#7C5CFF","item_margin":"8px"}}}"##,
+        )
+        .unwrap();
+        assert_eq!(snake.appearance.css.primary_color, "#7C5CFF");
+        assert_eq!(snake.appearance.css.item_margin, "8px");
+
+        let json = serde_json::to_string(&snake).unwrap();
+        assert!(json.contains("\"primaryColor\":\"#7C5CFF\""), "{json}");
+        assert!(!json.contains("\"primary_color\""), "{json}");
     }
 
     #[test]
