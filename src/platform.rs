@@ -1172,6 +1172,27 @@ pub fn is_hwnd_visible(_hwnd: isize) -> bool {
 }
 
 #[cfg(target_os = "windows")]
+pub fn is_hwnd_minimized(hwnd: isize) -> bool {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::IsIconic;
+    if hwnd == 0 {
+        return false;
+    }
+    unsafe { IsIconic(HWND(hwnd)).as_bool() }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn is_hwnd_minimized(_hwnd: isize) -> bool {
+    false
+}
+
+/// Visible on screen and not minimized. A minimized window still reports
+/// `IsWindowVisible() == true`, so show/hide toggles must check both.
+pub fn is_hwnd_shown(hwnd: isize) -> bool {
+    is_hwnd_visible(hwnd) && !is_hwnd_minimized(hwnd)
+}
+
+#[cfg(target_os = "windows")]
 pub fn set_skip_taskbar(hwnd: isize, skip: bool) -> Result<(), String> {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::WindowsAndMessaging::{

@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use gpui::{ClipboardItem, Context, Focusable, KeyDownEvent, Window};
+use gpui::{Context, Focusable, KeyDownEvent, Window};
 
 use super::{FILE_EXPLORER, OopsLauncher, SettingsTab};
 use crate::model::ALL_FILES;
@@ -17,6 +17,7 @@ impl OopsLauncher {
                     .await;
                 let counts = crate::hotkeys::take_counts();
                 let show_from_tray = crate::tray::take_show_request();
+                let toggle_from_tray = crate::tray::take_toggle_request();
                 let exit_from_tray = crate::tray::take_exit_request();
                 let updated = this.update(cx, |this, cx| {
                     if exit_from_tray {
@@ -26,14 +27,21 @@ impl OopsLauncher {
                     if show_from_tray {
                         platform::show_and_focus_hwnd(this.hwnd);
                     }
+                    if toggle_from_tray {
+                        if platform::is_hwnd_shown(this.hwnd) {
+                            platform::hide_hwnd(this.hwnd);
+                        } else {
+                            platform::show_and_focus_hwnd(this.hwnd);
+                        }
+                    }
                     let previous = this.hotkey_seen;
                     let counts_changed = counts != previous;
-                    let mut notify = show_from_tray;
+                    let mut notify = show_from_tray || toggle_from_tray;
                     if counts_changed {
                         this.hotkey_seen = counts;
                         let fired = |index: usize| counts[index] > previous[index];
                         if fired(crate::hotkeys::SHOW_HIDE) {
-                            if platform::is_hwnd_visible(this.hwnd) {
+                            if platform::is_hwnd_shown(this.hwnd) {
                                 platform::hide_hwnd(this.hwnd);
                             } else {
                                 platform::show_and_focus_hwnd(this.hwnd);
@@ -41,21 +49,11 @@ impl OopsLauncher {
                             notify = true;
                         }
                         if fired(crate::hotkeys::COPY_TIME) {
-                            let text = chrono::Local::now()
-                                .format("%Y-%m-%d_%H-%M-%S")
-                                .to_string();
-                            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                            this.toast_success(format!("时间已复制: {text}"), cx);
+                            this.trigger_copy_time(cx);
                             notify = true;
                         }
                         if fired(crate::hotkeys::TEST_NOTIFICATION) {
-                            this.toast_info(
-                                format!(
-                                    "OopsLauncher 通知测试 · {}",
-                                    chrono::Local::now().format("%H:%M:%S")
-                                ),
-                                cx,
-                            );
+                            this.trigger_test_notification(cx);
                             notify = true;
                         }
                     }

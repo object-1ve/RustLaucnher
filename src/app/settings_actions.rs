@@ -198,10 +198,21 @@ impl OopsLauncher {
 
     pub(super) fn apply_hotkeys(&mut self, cx: &mut Context<Self>) {
         let results = crate::hotkeys::reconfigure(&self.settings.shortcuts);
-        let errors: Vec<String> = results
-            .into_iter()
-            .filter_map(|(_, result)| result.err())
-            .collect();
+        let mut errors = Vec::new();
+        for (action, result) in results {
+            if let Err(err) = result {
+                let name = match action {
+                    crate::hotkeys::SHOW_HIDE => "显示/隐藏",
+                    crate::hotkeys::COPY_TIME => "复制时间",
+                    _ => "测试通知",
+                };
+                let _ = crate::tray::notify(
+                    "快捷键冲突",
+                    &format!("{name}快捷键注册失败：{err}"),
+                );
+                errors.push(err);
+            }
+        }
         self.hotkey_errors = errors.clone();
         if let Some(first) = errors.first() {
             self.show_toast(format!("快捷键: {first}"), ToastKind::Warning, cx);
@@ -214,15 +225,18 @@ impl OopsLauncher {
             .format("%Y-%m-%d_%H-%M-%S")
             .to_string();
         cx.write_to_clipboard(gpui::ClipboardItem::new_string(text.clone()));
+        let _ = crate::tray::notify("时间已复制", &text);
         self.toast_success(format!("时间已复制: {text}"), cx);
     }
 
     pub(super) fn trigger_test_notification(&mut self, cx: &mut Context<Self>) {
+        let now = chrono::Local::now();
+        let _ = crate::tray::notify(
+            "OopsLauncher 通知测试",
+            &format!("触发时间：{}", now.format("%Y-%m-%d %H:%M:%S")),
+        );
         self.toast_info(
-            format!(
-                "OopsLauncher 通知测试 · {}",
-                chrono::Local::now().format("%H:%M:%S")
-            ),
+            format!("OopsLauncher 通知测试 · {}", now.format("%H:%M:%S")),
             cx,
         );
     }

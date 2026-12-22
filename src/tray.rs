@@ -1,16 +1,18 @@
 //! System tray icon on a dedicated Win32 message-loop thread.
 //!
 //! The tray thread owns a hidden host window that receives `Shell_NotifyIconW`
-//! callbacks. Left click requests showing the main window; right click opens a
-//! small native menu with "显示主窗口" / "退出 OopsLauncher". GPUI polls the
-//! atomic flags in `spawn_hotkey_poll` and performs window/UI actions safely on
-//! the main thread.
+//! callbacks. Left click toggles the main window; right click opens a small
+//! native menu with "显示主窗口" / "退出 OopsLauncher". GPUI polls the atomic
+//! flags in `spawn_hotkey_poll` and performs window/UI actions safely on the
+//! main thread. `notify` reuses the same icon for native balloon notifications.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 
 static SHOW_REQUESTED: AtomicBool = AtomicBool::new(false);
+static TOGGLE_REQUESTED: AtomicBool = AtomicBool::new(false);
 static EXIT_REQUESTED: AtomicBool = AtomicBool::new(false);
 static SPAWNED: AtomicBool = AtomicBool::new(false);
+static TRAY_HWND: AtomicIsize = AtomicIsize::new(0);
 
 const TRAY_CALLBACK: u32 = 0x8000 + 0x42;
 
@@ -38,8 +40,49 @@ pub fn take_show_request() -> bool {
     SHOW_REQUESTED.swap(false, Ordering::AcqRel)
 }
 
+pub fn take_toggle_request() -> bool {
+    TOGGLE_REQUESTED.swap(false, Ordering::AcqRel)
+}
+
 pub fn take_exit_request() -> bool {
     EXIT_REQUESTED.swap(false, Ordering::AcqRel)
+}
+
+/// Show a native notification balloon through the existing tray icon.
+pub fn notify(title: &str, body: &str) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::Shell::{
+            NIF_INFO, NIIF_INFO, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW,
+        };
+        let raw = TRAY_HWND.load(Ordering::Acquire);
+        if raw == 0 {
+            return false;
+        }
+        let mut nid = NOTIFYICONDATAW {
+            cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: HWND(raw),
+            uID: 1,
+            uFlags: NIF_INFO,
+            dwInfoFlags: NIIF_INFO,
+            ..Default::default()
+        };
+        let title_wide: Vec<u16> = title.encode_utf16().take(63).collect();
+        let body_wide: Vec<u16> = body.encode_utf16().take(255).collect();
+        nid.szInfoTitle[..title_wide.len()].copy_from_slice(&title_wide);
+        nid.szInfo[..body_wide.len()].copy_from_slice(&body_wide);
+        let shown = unsafe { Shell_NotifyIconW(NIM_MODIFY, &nid).as_bool() };
+        if !shown {
+            eprintln!("[tray] Shell_NotifyIconW(NIM_MODIFY/NIF_INFO) failed");
+        }
+        shown
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (title, body);
+        false
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -54,7 +97,7 @@ fn windows_tray_thread() {
         GetCursorPos, GetMessageW, HICON, IDI_APPLICATION, IMAGE_ICON, LR_DEFAULTCOLOR, LoadIconW,
         LoadImageW, MF_SEPARATOR, MF_STRING, MSG, PostMessageW, RegisterClassW, SetForegroundWindow,
         TPM_BOTTOMALIGN, TPM_RIGHTBUTTON, TrackPopupMenu, TranslateMessage, WINDOW_EX_STYLE,
-        WINDOW_STYLE, WM_COMMAND, WM_LBUTTONDBLCLK, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDCLASSW,
+        WINDOW_STYLE, WM_COMMAND, WM_LBUTTONUP, WM_NULL, WM_RBUTTONUP, WNDCLASSW,
     };
     use windows::core::PCWSTR;
 
@@ -70,8 +113,8 @@ fn windows_tray_thread() {
     ) -> LRESULT {
         if msg == TRAY_CALLBACK {
             let mouse_msg = (lparam.0 as u32) & 0xFFFF;
-            if mouse_msg == WM_LBUTTONUP || mouse_msg == WM_LBUTTONDBLCLK {
-                SHOW_REQUESTED.store(true, Ordering::Release);
+            if mouse_msg == WM_LBUTTONUP {
+                TOGGLE_REQUESTED.store(true, Ordering::Release);
                 return LRESULT(0);
             }
             if mouse_msg == WM_RBUTTONUP {
@@ -153,6 +196,7 @@ fn windows_tray_thread() {
             eprintln!("[tray] failed to create tray host window");
             return;
         }
+        TRAY_HWND.store(hwnd.0, Ordering::Release);
 
         // Prefer the embedded application icon (resource id 1 from build.rs),
         // falling back to the generic application icon.
@@ -192,6 +236,7 @@ fn windows_tray_thread() {
         }
 
         let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
+        TRAY_HWND.store(0, Ordering::Release);
         let _ = hinstance;
     }
 }
