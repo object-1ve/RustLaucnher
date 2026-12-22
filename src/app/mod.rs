@@ -470,13 +470,19 @@ impl OopsLauncher {
     pub(super) fn sync_autostart_at_startup(&mut self, cx: &mut Context<Self>) {
         let auto_start = self.settings.general.auto_start;
         let args = self.autostart_args();
+        let isolated = std::env::var("OOPSLAUNCHER_DATA_DIR")
+            .is_ok_and(|dir| !dir.trim().is_empty());
         cx.spawn(async move |this, cx| {
             let enabled = cx
                 .background_spawn(async move {
-                    if auto_start {
-                        let _ = crate::platform::autostart_enable(&args);
-                    } else if crate::platform::autostart_is_enabled() {
-                        let _ = crate::platform::autostart_disable();
+                    // Isolated test/profile directories must not rewrite the
+                    // machine's real logon task (same per-user task name).
+                    if !isolated {
+                        if auto_start {
+                            let _ = crate::platform::autostart_enable(&args);
+                        } else if crate::platform::autostart_is_enabled() {
+                            let _ = crate::platform::autostart_disable();
+                        }
                     }
                     crate::platform::autostart_is_enabled()
                 })
