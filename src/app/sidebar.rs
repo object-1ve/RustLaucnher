@@ -4,9 +4,11 @@
 use std::collections::HashSet;
 
 use gpui::{
-    Context, Div, FontWeight, MouseButton, SharedString, Stateful, div, prelude::*, px, rgb,
+    Context, Div, ExternalPaths, FontWeight, MouseButton, SharedString, Stateful, div, prelude::*,
+    px, rgb,
 };
 
+use super::drag::LauncherDrag;
 use super::{ALL_FILES, FILE_EXPLORER, OopsLauncher, START_MENU};
 use crate::model::normalize_path_key;
 
@@ -236,6 +238,8 @@ impl OopsLauncher {
             "sidebar-explorer" => FILE_EXPLORER.to_string(),
             _ => START_MENU.to_string(),
         };
+        let drop_target = target.clone();
+        let external_target = target.clone();
         let mut item = div()
             .id(id)
             .relative()
@@ -249,7 +253,22 @@ impl OopsLauncher {
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, window, cx| {
                 this.switch_category(target.clone(), window, cx);
-            }));
+            }))
+            .on_drop::<LauncherDrag>(cx.listener(
+                move |this, drag: &LauncherDrag, _, cx| {
+                    this.drop_launcher_drag_on_category(drag, &drop_target, cx);
+                },
+            ))
+            .on_drop::<ExternalPaths>(cx.listener(
+                move |this, paths: &ExternalPaths, _, cx| {
+                    let paths: Vec<String> = paths
+                        .paths()
+                        .iter()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .collect();
+                    this.handle_external_drop_to_category(paths, Some(&external_target), cx);
+                },
+            ));
         if active {
             item = item
                 .bg(rgb(theme.active))
@@ -311,6 +330,9 @@ impl OopsLauncher {
         let theme = self.theme();
         let target = id.to_string();
         let context_id = id.to_string();
+        let drop_target = id.to_string();
+        let external_target = id.to_string();
+        let drag_hover_target = id.to_string();
         let mut item = div()
             .id(SharedString::from(format!("sidebar-cat-{id}")))
             .relative()
@@ -337,7 +359,31 @@ impl OopsLauncher {
                     );
                     cx.stop_propagation();
                 }),
-            );
+            )
+            .on_drop::<LauncherDrag>(cx.listener(
+                move |this, drag: &LauncherDrag, _, cx| {
+                    this.drop_launcher_drag_on_category(drag, &drop_target, cx);
+                },
+            ))
+            .on_drop::<ExternalPaths>(cx.listener(
+                move |this, paths: &ExternalPaths, _, cx| {
+                    let paths: Vec<String> = paths
+                        .paths()
+                        .iter()
+                        .map(|p| p.to_string_lossy().to_string())
+                        .collect();
+                    this.handle_external_drop_to_category(paths, Some(&external_target), cx);
+                },
+            ))
+            .drag_over::<LauncherDrag>(move |style, drag, _, _| {
+                let same_category = drag.file_id.is_some()
+                    && drag.source_category.as_deref() == Some(drag_hover_target.as_str());
+                if same_category {
+                    style
+                } else {
+                    style.bg(rgb(theme.active))
+                }
+            });
         if active {
             item = item
                 .bg(rgb(theme.active))

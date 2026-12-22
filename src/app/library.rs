@@ -5,6 +5,7 @@ use gpui::{
     Context, Div, ExternalPaths, FontWeight, MouseButton, SharedString, div, prelude::*, px, rgb,
 };
 
+use super::drag::{LauncherDrag, LauncherDragPreview};
 use super::{ContextTarget, OopsLauncher};
 use crate::model::{FILE_EXPLORER, FileInfo, START_MENU};
 use crate::theme::Theme;
@@ -509,6 +510,20 @@ impl OopsLauncher {
         let title = file.title().to_string();
         let open_count = file.open_count();
         let args = file.args.clone();
+        let current_category = self.state.current_category.clone();
+        let file_category = file.category_id().to_string();
+        let can_drag = self.is_custom_category(&file_category)
+            || (current_category == crate::model::START_MENU
+                && file_category == crate::model::START_MENU);
+        let drag = can_drag.then(|| LauncherDrag {
+            file_id: Some(file.id.clone()),
+            path: file.path.clone(),
+            title: title.clone(),
+            icon: self.icon_cache.get(&file.path).cloned(),
+            is_dir: file.is_dir(),
+            source_category: Some(file_category.clone()),
+            theme,
+        });
 
         if is_list {
             let mut item = div()
@@ -541,7 +556,8 @@ impl OopsLauncher {
             if missing {
                 item = item.opacity(0.55);
             }
-            item.child(self.file_icon_for(&file, 28.))
+            let item = item
+                .child(self.file_icon_for(&file, 28.))
                 .child(
                     div()
                         .flex_1()
@@ -591,7 +607,12 @@ impl OopsLauncher {
                             .text_color(rgb(theme.text_dim))
                             .child(format!("{open_count} 次")),
                     )
+                });
+            item.when_some(drag, |el, drag| {
+                el.on_drag(drag, |drag: &LauncherDrag, position, _, cx| {
+                    cx.new(|_| LauncherDragPreview::new(drag, position))
                 })
+            })
         } else {
             let tile_w = (icon_size + 38.0).max(92.0);
             let tile_h = if show_name { icon_size + 42.0 } else { icon_size + 18.0 };
@@ -682,7 +703,11 @@ impl OopsLauncher {
                 );
             }
             let _ = id;
-            item
+            item.when_some(drag, |el, drag| {
+                el.on_drag(drag, |drag: &LauncherDrag, position, _, cx| {
+                    cx.new(|_| LauncherDragPreview::new(drag, position))
+                })
+            })
         }
     }
 }

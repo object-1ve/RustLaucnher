@@ -9,6 +9,7 @@
 mod actions;
 mod context_menu;
 mod dialogs;
+mod drag;
 mod explorer;
 mod explorer_actions;
 mod keyboard;

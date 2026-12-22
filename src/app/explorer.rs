@@ -6,6 +6,7 @@ use gpui::{
     SharedString, Stateful, Window, div, prelude::*, px, rgb,
 };
 
+use super::drag::{LauncherDrag, LauncherDragPreview};
 use super::explorer_actions::format_size;
 use super::widgets::format_date;
 use super::{ContextTarget, ExplorerCreateKind, ExplorerSort, OopsLauncher};
@@ -526,6 +527,15 @@ impl OopsLauncher {
         let highlighted = self.explorer_highlight.as_deref() == Some(path.as_str());
         let is_renaming = self.explorer_renaming.as_deref() == Some(path.as_str());
         let icon = self.file_icon_for(&entry, 24.);
+        let drag = (!is_renaming && !entry.path.trim().is_empty()).then(|| LauncherDrag {
+            file_id: None,
+            path: entry.path.clone(),
+            title: entry.name.clone(),
+            icon: self.icon_cache.get(&entry.path).cloned(),
+            is_dir,
+            source_category: None,
+            theme,
+        });
         let size_label = if entry.is_dir() {
             if entry.dir_size_calculated.unwrap_or(false) {
                 format_size(entry.size)
@@ -585,6 +595,11 @@ impl OopsLauncher {
         } else if highlighted {
             row = row.bg(rgb(theme.accent_soft));
         }
+        let row = row.when_some(drag, |el, drag| {
+            el.on_drag(drag, |drag: &LauncherDrag, position, _, cx| {
+                cx.new(|_| LauncherDragPreview::new(drag, position))
+            })
+        });
         row            .child(icon)
             .child(if is_renaming {
                 self.inline_rename_editor(&path, theme, cx).into_any_element()
@@ -660,6 +675,15 @@ impl OopsLauncher {
         let highlighted = self.explorer_highlight.as_deref() == Some(path.as_str());
         let is_renaming = self.explorer_renaming.as_deref() == Some(path.as_str());
         let icon = self.file_icon_for(&entry, 56.);
+        let drag = (!is_renaming && !entry.path.trim().is_empty()).then(|| LauncherDrag {
+            file_id: None,
+            path: entry.path.clone(),
+            title: entry.name.clone(),
+            icon: self.icon_cache.get(&entry.path).cloned(),
+            is_dir,
+            source_category: None,
+            theme,
+        });
         let mut card = div()
             .id(SharedString::from(format!("explorer-card-{path}")))
             .relative()
@@ -703,6 +727,11 @@ impl OopsLauncher {
         } else if highlighted {
             card = card.bg(rgb(theme.accent_soft));
         }
+        let card = card.when_some(drag, |el, drag| {
+            el.on_drag(drag, |drag: &LauncherDrag, position, _, cx| {
+                cx.new(|_| LauncherDragPreview::new(drag, position))
+            })
+        });
         if is_renaming {
             card.child(icon).child(div().w_full().child(self.rename_input.clone())).child(
                 div()
