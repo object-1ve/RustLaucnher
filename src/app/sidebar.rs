@@ -1,5 +1,5 @@
-//! Left sidebar: special views, custom categories with counts, add/settings
-//! footer and context-menu entry points.
+//! Left sidebar: special views, custom categories with counts and
+//! context-menu entry points.
 
 use std::collections::HashSet;
 
@@ -104,115 +104,12 @@ impl OopsLauncher {
                     )
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .px(px(14.))
-                            .pt(px(4.))
-                            .pb(px(7.))
-                            .child(
-                                div()
-                                    .text_size(px(10.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgb(theme.text_dim))
-                                    .child("分类"),
-                            )
-                            .child(
-                                div()
-                                    .id("sidebar-add-category")
-                                    .size(px(22.))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded(px(5.))
-                                    .text_size(px(16.))
-                                    .line_height(px(16.))
-                                    .text_color(rgb(theme.text_muted))
-                                    .cursor_pointer()
-                                    .hover(|style| {
-                                        style
-                                            .bg(rgb(theme.hover))
-                                            .text_color(rgb(theme.accent))
-                                    })
-                                    .child("+")
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.open_category_prompt(None, window, cx)
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
                             .id("sidebar-scroll")
                             .flex_1()
                             .min_h(px(0.))
                             .overflow_y_scroll()
                             .track_scroll(&self.sidebar_scroll)
                             .child(categories),
-                    ),
-            )
-            .child(
-                div()
-                    .flex_none()
-                    .border_t_1()
-                    .border_color(rgb(theme.border_soft))
-                    .px(px(9.))
-                    .py(px(8.))
-                    .flex()
-                    .flex_col()
-                    .gap(px(6.))
-                    .child(
-                        div()
-                            .text_size(px(10.))
-                            .line_height(px(15.))
-                            .text_color(rgb(theme.text_dim))
-                            .child("右键分类可重命名、排序或删除"),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.))
-                            .child(
-                                div()
-                                    .id("sidebar-add-files")
-                                    .flex_1()
-                                    .h(px(28.))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .gap(px(4.))
-                                    .rounded(px(6.))
-                                    .bg(rgb(theme.accent))
-                                    .text_size(px(12.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(rgb(theme.on_accent))
-                                    .cursor_pointer()
-                                    .hover(|style| style.bg(rgb(theme.accent_hover)))
-                                    .child("＋ 添加文件")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.spawn_pick_paths(false, cx)
-                                    })),
-                            )
-                            .child(
-                                div()
-                                    .id("sidebar-settings")
-                                    .size(px(28.))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .rounded(px(6.))
-                                    .border_1()
-                                    .border_color(rgb(theme.border))
-                                    .bg(rgb(theme.card))
-                                    .text_size(px(13.))
-                                    .text_color(rgb(theme.text_muted))
-                                    .cursor_pointer()
-                                    .hover(|style| {
-                                        style.bg(rgb(theme.hover)).text_color(rgb(theme.text))
-                                    })
-                                    .child("⚙")
-                                    .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx))),
-                            ),
                     ),
             )
             .on_mouse_down(
