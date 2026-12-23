@@ -75,7 +75,7 @@ src/
 
 ## 图标
 
-`assets/icon.svg` 是矢量 Logo 源文件（蓝色渐变圆角底板 + 白色环形轨道 + 金色启动箭头），`assets/icon.png` 与 `assets/icon.ico` 由其渲染生成，用于窗口标题栏、关于页与 Windows 可执行文件图标。
+`assets/icon.svg` 是矢量 Logo 源文件（黑色圆角底板 + 蓝色环形轨道 + 白色启动箭头），`assets/icon.png` 与 `assets/icon.ico` 由其渲染生成，用于窗口标题栏、关于页与 Windows 可执行文件图标。
 
 ## 与原版的差异
 

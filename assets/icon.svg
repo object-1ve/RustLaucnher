@@ -1,37 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title desc">
   <title id="title">OopsLauncher</title>
-  <desc id="desc">A rounded blue-violet tile bearing a white orbital ring and a golden launch arrow rising through its opening.</desc>
+  <desc id="desc">A black rounded tile with a blue orbital ring and a white launch arrow rising through its opening.</desc>
   <defs>
     <linearGradient id="bg" x1="72" y1="36" x2="448" y2="484" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#14296F"/>
-      <stop offset="0.48" stop-color="#2B5BFF"/>
-      <stop offset="1" stop-color="#7A4BFF"/>
+      <stop offset="0" stop-color="#06080C"/>
+      <stop offset="1" stop-color="#121821"/>
     </linearGradient>
     <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(150 118) rotate(46) scale(330)">
-      <stop offset="0" stop-color="#B7DAFF" stop-opacity="0.62"/>
-      <stop offset="0.55" stop-color="#6CA8FF" stop-opacity="0.14"/>
-      <stop offset="1" stop-color="#6CA8FF" stop-opacity="0"/>
+      <stop offset="0" stop-color="#2F6BFF" stop-opacity="0.42"/>
+      <stop offset="0.55" stop-color="#2F6BFF" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#2F6BFF" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="sheen" x1="256" y1="24" x2="256" y2="488" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.10"/>
       <stop offset="0.42" stop-color="#FFFFFF" stop-opacity="0"/>
-      <stop offset="1" stop-color="#070D32" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.35"/>
     </linearGradient>
     <linearGradient id="ring" x1="176" y1="178" x2="348" y2="400" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FFFFFF"/>
-      <stop offset="1" stop-color="#D7E4FF"/>
+      <stop offset="0" stop-color="#2D6BFF"/>
+      <stop offset="1" stop-color="#74AEFF"/>
     </linearGradient>
     <linearGradient id="arrow" x1="256" y1="86" x2="256" y2="344" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FFE89A"/>
-      <stop offset="0.5" stop-color="#FFCB57"/>
-      <stop offset="1" stop-color="#FF9E3D"/>
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E6EEFF"/>
     </linearGradient>
   </defs>
 
   <rect x="24" y="24" width="464" height="464" rx="116" fill="url(#bg)"/>
   <rect x="24" y="24" width="464" height="464" rx="116" fill="url(#glow)"/>
   <rect x="24" y="24" width="464" height="464" rx="116" fill="url(#sheen)"/>
-  <rect x="27" y="27" width="458" height="458" rx="113" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="5"/>
+  <rect x="27" y="27" width="458" height="458" rx="113" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="5"/>
 
   <!-- Open orbital ring (O) -->
   <path d="M 312 203.7 A 98 98 0 1 1 200 203.7"
@@ -42,6 +40,5 @@
         fill="none" stroke="url(#arrow)" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
 
   <!-- Orbit spark -->
-  <circle cx="392" cy="372" r="17" fill="#7DE8FF"/>
-  <circle cx="392" cy="372" r="7" fill="#FFFFFF" fill-opacity="0.9"/>
+  <circle cx="392" cy="372" r="13" fill="#FFFFFF" fill-opacity="0.95"/>
 </svg>
