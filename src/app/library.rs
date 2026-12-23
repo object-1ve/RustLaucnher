@@ -499,6 +499,7 @@ impl OopsLauncher {
         let is_list = self.settings.appearance.item_layout == "list";
         let icon_size = self.settings.appearance.icon_size.clamp(32., 128.);
         let show_name = self.settings.appearance.show_file_name;
+        let show_open_count = self.settings.appearance.show_open_count;
         let css = &self.settings.appearance.css;
         let item_radius = parse_css_px(&css.border_radius, 8.0).clamp(0., 20.);
         let item_padding = parse_css_px(&css.item_padding, 8.0).clamp(0., 24.);
@@ -685,6 +686,22 @@ impl OopsLauncher {
                         .text_size(px(11.))
                         .text_color(rgb(theme.warning))
                         .child("★"),
+                );
+            }
+            if show_open_count && open_count > 0 {
+                item = item.child(
+                    div()
+                        .absolute()
+                        .top(px(4.))
+                        .left(px(5.))
+                        .px(px(4.))
+                        .rounded(px(4.))
+                        .bg(rgb(theme.popup))
+                        .border_1()
+                        .border_color(rgb(theme.border_soft))
+                        .text_size(px(9.))
+                        .text_color(rgb(theme.text_dim))
+                        .child(open_count.to_string()),
                 );
             }
             let _ = id;

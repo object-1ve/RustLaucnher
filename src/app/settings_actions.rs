@@ -106,6 +106,12 @@ impl OopsLauncher {
         cx.notify();
     }
 
+    pub(super) fn toggle_show_open_count(&mut self, cx: &mut Context<Self>) {
+        self.settings.appearance.show_open_count = !self.settings.appearance.show_open_count;
+        self.save_settings(cx);
+        cx.notify();
+    }
+
     pub(super) fn adjust_recent_count(&mut self, delta: i64, cx: &mut Context<Self>) {
         self.settings.general.recent_count =
             (self.settings.general.recent_count + delta).clamp(0, 50);

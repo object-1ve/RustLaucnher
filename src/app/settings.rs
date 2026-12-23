@@ -531,6 +531,7 @@ impl OopsLauncher {
         let sidebar_width = appearance.sidebar_width;
         let is_list = appearance.item_layout == "list";
         let show_name = appearance.show_file_name;
+        let show_open_count = appearance.show_open_count;
         let transparency = appearance.transparency;
         let css_radius = parse_css_px(&appearance.css.border_radius, 4.0);
         let css_margin = parse_css_px(&appearance.css.item_margin, 4.0);
@@ -759,6 +760,18 @@ impl OopsLauncher {
                             true,
                             theme,
                             cx.listener(|this, _, _, cx| this.toggle_show_file_name(cx)),
+                        ),
+                    ))
+                    .child(setting_row(
+                        theme,
+                        "显示打开次数",
+                        "在网格启动项左上角显示打开次数角标",
+                        switch(
+                            "set-show-open-count",
+                            show_open_count,
+                            true,
+                            theme,
+                            cx.listener(|this, _, _, cx| this.toggle_show_open_count(cx)),
                         ),
                     ))
                     .child(setting_row(

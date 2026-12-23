@@ -249,6 +249,8 @@ pub struct AppearanceSettings {
     pub sidebar_width: f32,
     #[serde(alias = "showFileName")]
     pub show_file_name: bool,
+    #[serde(alias = "showOpenCount")]
+    pub show_open_count: bool,
     pub css: CssSettings,
 }
 
@@ -261,6 +263,7 @@ impl Default for AppearanceSettings {
             icon_size: 48.0,
             sidebar_width: 160.0,
             show_file_name: true,
+            show_open_count: false,
             css: CssSettings::default(),
         }
     }
@@ -477,6 +480,7 @@ mod tests {
         assert_eq!(settings.appearance.theme, "dark");
         assert_eq!(settings.appearance.icon_size, 64.0);
         assert_eq!(settings.appearance.sidebar_width, 260.0);
+        assert!(!settings.appearance.show_open_count);
         assert_eq!(settings.shortcuts.copy_time, "Alt+T");
     }
 
