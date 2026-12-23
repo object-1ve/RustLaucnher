@@ -788,6 +788,7 @@ impl EntityInputHandler for TextInput {
 
 fn menu_item(
     id: &'static str,
+    icon: &'static str,
     label: &'static str,
     shortcut: &'static str,
     enabled: bool,
@@ -801,8 +802,7 @@ fn menu_item(
         .px(px(8.))
         .flex()
         .items_center()
-        .justify_between()
-        .gap(px(16.))
+        .gap(px(8.))
         .rounded(px(5.))
         .text_size(px(12.));
     if enabled {
@@ -814,8 +814,28 @@ fn menu_item(
     } else {
         item = item.text_color(rgb(palette.dim));
     }
-    item.child(label).child(
+    item.child(
         div()
+            .flex_none()
+            .w(px(20.))
+            .h(px(20.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(px(13.))
+            .line_height(px(16.))
+            .child(icon),
+    )
+    .child(
+        div()
+            .flex_1()
+            .min_w(px(0.))
+            .truncate()
+            .child(label),
+    )
+    .child(
+        div()
+            .flex_none()
             .text_size(px(10.))
             .text_color(rgb(palette.dim))
             .child(shortcut),
@@ -854,7 +874,7 @@ impl Render for TextInput {
                     .snap_to_window_with_margin(px(8.))
                     .child(
                         div()
-                            .w(px(178.))
+                            .w(px(196.))
                             .p(px(4.))
                             .flex()
                             .flex_col()
@@ -868,6 +888,7 @@ impl Render for TextInput {
                             .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
                             .child(menu_item(
                                 "input-context-paste",
+                                "📥",
                                 "粘贴",
                                 "Ctrl+V",
                                 true,
@@ -876,6 +897,7 @@ impl Render for TextInput {
                             ))
                             .child(menu_item(
                                 "input-context-copy",
+                                "📋",
                                 "复制",
                                 "Ctrl+C",
                                 has_selection,
@@ -884,6 +906,7 @@ impl Render for TextInput {
                             ))
                             .child(menu_item(
                                 "input-context-cut",
+                                "✂️",
                                 "剪切",
                                 "Ctrl+X",
                                 has_selection,
@@ -899,6 +922,7 @@ impl Render for TextInput {
                             )
                             .child(menu_item(
                                 "input-context-select-all",
+                                "☑️",
                                 "全选",
                                 "Ctrl+A",
                                 true,
