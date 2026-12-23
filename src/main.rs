@@ -23,9 +23,19 @@ fn window_hwnd(_window: &gpui::Window) -> isize {
 }
 
 fn main() {
+    // Helper mode launched by a downloaded update: wait for the old instance,
+    // install its MSI silently and restart the installed executable.
+    if let Some(args) = oops_launcher::updater::parse_apply_args(std::env::args()) {
+        if let Err(err) = oops_launcher::updater::apply_update(&args) {
+            oops_launcher::updater::record_apply_error(&err);
+        }
+        return;
+    }
     if !oops_launcher::single_instance::acquire_or_signal() {
         return;
     }
+    // Remove staged files from a completed update (keeps apply-error.log).
+    oops_launcher::updater::cleanup_update_dir();
     let start_minimized = std::env::args().any(|arg| arg == "--minimized");
 
     application().run(move |cx: &mut App| {

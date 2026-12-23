@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  OopsLauncher per-user MSI installer (WiX Toolset v3).
+
+  Built by .github/workflows/release.yml:
+    candle.exe -arch x64 -dVersion=<x.y.z> -dSourceExe=<OopsLauncher.exe>
+               -dSourceLicense=<LICENSE> -dSourceIcon=<icon.ico>
+               -out dist\installer.wixobj
+               .github\installer\installer.wxs
+    light.exe -ext WixUIExtension -out dist\OopsLauncher-<version>-windows-x64.msi
+              dist\installer.wixobj
+
+  Installs to %LOCALAPPDATA%\Programs\OopsLauncher so the in-app updater can
+  install a new MSI without elevation. User data in
+  %APPDATA%\com.oopslauncher.app is left untouched by the uninstaller.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="OopsLauncher"
+           Language="1033"
+           Codepage="1252"
+           Version="$(var.Version)"
+           Manufacturer="object-1ve"
+           UpgradeCode="bc981bc3-a009-4ba9-80db-3e9d8d2161b2">
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perUser"
+             InstallPrivileges="limited"
+             Platform="x64" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of OopsLauncher is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <UIRef Id="WixUI_Minimal" />
+
+    <Icon Id="OopsLauncher.ico" SourceFile="$(var.SourceIcon)" />
+    <Property Id="ARPPRODUCTICON" Value="OopsLauncher.ico" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsDir" Name="Programs">
+          <Directory Id="INSTALLDIR" Name="OopsLauncher">
+            <Component Id="MainExecutable" Guid="06f58064-dc2f-401a-b670-009d0bdb3e85">
+              <File Id="OopsLauncherExe"
+                    Name="OopsLauncher.exe"
+                    Source="$(var.SourceExe)" />
+              <RegistryValue Root="HKCU"
+                             Key="Software\OopsLauncher"
+                             Name="InstallDir"
+                             Type="string"
+                             Value="[INSTALLDIR]"
+                             KeyPath="yes" />
+              <RemoveFolder Id="RemoveInstallDir"
+                            Directory="INSTALLDIR"
+                            On="uninstall" />
+              <RemoveFolder Id="RemoveProgramsDir"
+                            Directory="ProgramsDir"
+                            On="uninstall" />
+            </Component>
+            <Component Id="LicenseFile" Guid="d914caf3-83bb-4947-af91-60ca393264c9">
+              <File Id="LicenseTxt"
+                    Name="LICENSE"
+                    Source="$(var.SourceLicense)" />
+              <RegistryValue Root="HKCU"
+                             Key="Software\OopsLauncher"
+                             Name="License"
+                             Type="integer"
+                             Value="1"
+                             KeyPath="yes" />
+            </Component>
+            <Component Id="StartMenuShortcut" Guid="dde92e8b-25c7-4edf-a8ce-b95115f4776d">
+              <Shortcut Id="StartMenuShortcut"
+                        Directory="ApplicationProgramsFolder"
+                        Name="OopsLauncher"
+                        Target="[INSTALLDIR]OopsLauncher.exe"
+                        WorkingDirectory="INSTALLDIR"
+                        Icon="OopsLauncher.ico" />
+              <RemoveFolder Id="RemoveApplicationProgramsFolder"
+                            Directory="ApplicationProgramsFolder"
+                            On="uninstall" />
+              <RegistryValue Root="HKCU"
+                             Key="Software\OopsLauncher"
+                             Name="StartMenuShortcut"
+                             Type="integer"
+                             Value="1"
+                             KeyPath="yes" />
+            </Component>
+            <Component Id="DesktopShortcut" Guid="279ac81a-c822-4676-951a-abb69716e83d">
+              <Shortcut Id="DesktopShortcut"
+                        Directory="DesktopFolder"
+                        Name="OopsLauncher"
+                        Target="[INSTALLDIR]OopsLauncher.exe"
+                        WorkingDirectory="INSTALLDIR"
+                        Icon="OopsLauncher.ico" />
+              <RegistryValue Root="HKCU"
+                             Key="Software\OopsLauncher"
+                             Name="DesktopShortcut"
+                             Type="integer"
+                             Value="1"
+                             KeyPath="yes" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="ApplicationProgramsFolder" Name="OopsLauncher" />
+      </Directory>
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <Feature Id="MainFeature" Title="OopsLauncher" Level="1">
+      <ComponentRef Id="MainExecutable" />
+      <ComponentRef Id="LicenseFile" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+  </Product>
+</Wix>

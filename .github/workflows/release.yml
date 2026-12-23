@@ -1,0 +1,197 @@
+# =============================================================================
+# Build and Release — full build on every v* tag push. Pushes to main that
+# touch Cargo.toml / Cargo.lock / this workflow only warm the default-branch
+# cache so tag builds can restore it (GitHub Actions caches are scoped per
+# ref, so a cache written on one tag is invisible to another tag).
+# =============================================================================
+# Mirrors OopsHelper's release pipeline, adapted to OopsLauncher:
+#   on.push.tags             – tag = release (v0.5.0, v0.5.1, …).
+#   on.push.branches         – main pushes touching Cargo.toml / Cargo.lock /
+#                              this workflow run tests + release build to save
+#                              the dependency cache in the default-branch scope.
+#   workflow_dispatch        – manual build without creating a release.
+#   softprops/action-gh-release@v3 – creates the GitHub Release and uploads the
+#                              MSI installer, LICENSE, checksums and latest.json.
+#   latest.json              – manifest consumed by the in-app updater
+#                              (Settings → 更新).
+# =============================================================================
+
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+    branches:
+      - main
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref_type == 'branch' }}
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq "tag") {
+            $tag = $env:GITHUB_REF_NAME
+            $version = $tag -replace "^v", ""
+            if ($version -notmatch '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$') {
+              throw "Tag '$tag' is not a version tag (expected vX.Y.Z)."
+            }
+          } else {
+            $cargo = Get-Content -Raw -LiteralPath "Cargo.toml"
+            if ($cargo -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
+              throw "Cargo.toml has no package version."
+            }
+            $version = $Matches[1]
+            $tag = "v$version"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          Write-Host "Version: $version (tag: $tag)"
+
+      - name: Run Rust unit tests
+        run: cargo test --lib --release
+
+      - name: Sync version from git tag
+        run: node .github/scripts/sync-version.mjs
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Build MSI installer
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $exe = "target/release/OopsLauncher.exe"
+          if (-not (Test-Path -LiteralPath $exe)) { throw "Missing $exe" }
+          $exeFull = (Resolve-Path -LiteralPath $exe).Path
+          $licenseFull = (Resolve-Path -LiteralPath "LICENSE").Path
+          $iconFull = (Resolve-Path -LiteralPath "assets/icon.ico").Path
+
+          $candle = (Get-Command candle.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+          $light = (Get-Command light.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+          $wixDirs = @(
+            "C:\Program Files (x86)\WiX Toolset v3.14\bin",
+            "C:\Program Files (x86)\WiX Toolset v3.11\bin",
+            "C:\Program Files\WiX Toolset v3.14\bin"
+          )
+          foreach ($dir in $wixDirs) {
+            if (-not $candle -and (Test-Path -LiteralPath (Join-Path $dir "candle.exe"))) { $candle = Join-Path $dir "candle.exe" }
+            if (-not $light -and (Test-Path -LiteralPath (Join-Path $dir "light.exe"))) { $light = Join-Path $dir "light.exe" }
+          }
+          if (-not $candle -or -not $light) {
+            choco install wixtoolset -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "choco install wixtoolset failed ($LASTEXITCODE)" }
+            foreach ($dir in @($wixDirs + "C:\ProgramData\chocolatey\bin")) {
+              if (-not $candle -and (Test-Path -LiteralPath (Join-Path $dir "candle.exe"))) { $candle = Join-Path $dir "candle.exe" }
+              if (-not $light -and (Test-Path -LiteralPath (Join-Path $dir "light.exe"))) { $light = Join-Path $dir "light.exe" }
+            }
+          }
+          if (-not $candle -or -not $light) { throw "WiX Toolset v3 (candle.exe/light.exe) not found" }
+
+          $versionNum = ($env:VERSION -split '[-+]')[0]
+          $parts = $versionNum -split '\.'
+          if ($parts.Count -ge 3) { $versionNum = ($parts[0..2] -join '.') }
+          if ($versionNum -notmatch '^\d+\.\d+\.\d+$') { $versionNum = "0.0.0" }
+
+          Remove-Item -LiteralPath dist -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          $distDir = (Resolve-Path -LiteralPath dist).Path
+          $wxs = (Resolve-Path -LiteralPath ".github/installer/installer.wxs").Path
+          $wixobj = Join-Path $distDir "installer.wixobj"
+          $msi = Join-Path $distDir "OopsLauncher-$($env:VERSION)-windows-x64.msi"
+          & $candle -arch x64 "-dVersion=$versionNum" "-dSourceExe=$exeFull" "-dSourceLicense=$licenseFull" "-dSourceIcon=$iconFull" -out $wixobj $wxs
+          if ($LASTEXITCODE -ne 0) { throw "candle failed with exit code $LASTEXITCODE" }
+          & $light -ext WixUIExtension -out $msi $wixobj
+          if ($LASTEXITCODE -ne 0) { throw "light failed with exit code $LASTEXITCODE" }
+          Remove-Item -LiteralPath $wixobj -Force
+          Remove-Item -LiteralPath ($msi -replace '\.msi$', '.wixpdb') -Force -ErrorAction SilentlyContinue
+          if (-not (Test-Path -LiteralPath $msi)) { throw "Missing $msi" }
+          Copy-Item -LiteralPath "LICENSE" -Destination (Join-Path $distDir "LICENSE")
+
+          $files = Get-ChildItem -LiteralPath $distDir -File | Sort-Object Name
+          $sums = foreach ($file in $files) {
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)"
+          }
+          $sums | Set-Content -LiteralPath (Join-Path $distDir "SHA256SUMS.txt") -Encoding ascii
+          Get-ChildItem -LiteralPath $distDir -File | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Generate release body from git history
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: node .github/scripts/release-body.mjs $env:TAG release_body.md
+
+      - name: Generate updater release notes from git history
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: node .github/scripts/release-body.mjs $env:TAG release_notes.md --notes
+
+      - name: Generate latest.json for updater
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: node .github/scripts/gen-latest-json.mjs $env:TAG dist release_notes.md
+
+      - name: Upload build artifacts
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OopsLauncher-${{ steps.version.outputs.version }}-windows-x64
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body_path: release_body.md
+          files: |
+            dist/OopsLauncher-*-windows-x64.msi
+            dist/LICENSE
+            dist/SHA256SUMS.txt
+            dist/latest.json
+          generate_release_notes: true
+          make_latest: true
+          fail_on_unmatched_files: true
