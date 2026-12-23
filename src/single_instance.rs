@@ -4,6 +4,19 @@
 
 const EVENT_NAME: &str = "Local\\OopsLauncherShowRequest";
 
+/// `OOPSLAUNCHER_DATA_DIR` runs an isolated profile (tests, parallel dev
+/// builds) and gets its own single-instance event so it does not signal or get
+/// blocked by the normal instance running from the default data directory.
+fn event_name_for_override(data_dir: Option<&str>) -> String {
+    let Some(dir) = data_dir.map(str::trim).filter(|dir| !dir.is_empty()) else {
+        return EVENT_NAME.to_string();
+    };
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    dir.to_lowercase().hash(&mut hasher);
+    format!("Local\\OopsLauncherShowRequest-{:016x}", hasher.finish())
+}
+
 /// Returns true when this process is the primary instance (continue startup),
 /// false when an existing instance was signaled and this process should exit.
 pub fn acquire_or_signal() -> bool {
@@ -22,7 +35,8 @@ pub fn acquire_or_signal() -> bool {
             fn GetLastError() -> u32;
         }
 
-        let name: Vec<u16> = EVENT_NAME
+        let override_dir = std::env::var("OOPSLAUNCHER_DATA_DIR").ok();
+        let name: Vec<u16> = event_name_for_override(override_dir.as_deref())
             .encode_utf16()
             .chain(std::iter::once(0))
             .collect();
@@ -69,5 +83,23 @@ pub fn acquire_or_signal() -> bool {
     #[cfg(not(target_os = "windows"))]
     {
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn isolated_data_dir_gets_a_separate_case_insensitive_event_name() {
+        assert_eq!(event_name_for_override(None), EVENT_NAME);
+        assert_eq!(event_name_for_override(Some("  ")), EVENT_NAME);
+        let profile_a = event_name_for_override(Some(r"D:\oops_try\tmp\profile-a"));
+        let profile_a_upper = event_name_for_override(Some(r"d:\OOPS_TRY\TMP\PROFILE-A"));
+        let profile_b = event_name_for_override(Some(r"D:\oops_try\tmp\profile-b"));
+        assert_ne!(profile_a, EVENT_NAME);
+        assert_eq!(profile_a, profile_a_upper);
+        assert_ne!(profile_a, profile_b);
+        assert!(profile_a.len() < 260, "Win32 event names are limited to 260 chars");
     }
 }
