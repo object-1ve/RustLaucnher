@@ -1,7 +1,5 @@
-//! Left sidebar: special views, custom categories with counts and
-//! context-menu entry points.
-
-use std::collections::HashSet;
+//! Left sidebar: special views, custom categories and context-menu entry
+//! points.
 
 use gpui::{
     Context, Div, ExternalPaths, FontWeight, MouseButton, SharedString, Stateful, div, prelude::*,
@@ -10,7 +8,6 @@ use gpui::{
 
 use super::drag::LauncherDrag;
 use super::{ALL_FILES, FILE_EXPLORER, OopsLauncher, START_MENU};
-use crate::model::normalize_path_key;
 
 impl OopsLauncher {
     pub(super) fn render_sidebar(&self, cx: &mut Context<Self>) -> Div {
@@ -18,24 +15,12 @@ impl OopsLauncher {
         let width = self.settings.appearance.sidebar_width;
         let current = self.state.current_category.clone();
 
-        let all_count = {
-            let mut seen = HashSet::new();
-            self.files
-                .iter()
-                .filter(|f| f.category_id() != START_MENU)
-                .filter(|f| seen.insert(normalize_path_key(&f.path)))
-                .count()
-        };
-        let start_count = self.start_menu_files().len();
-        let explorer_count = self.explorer.entries.len();
-
         let mut nav = div().flex().flex_col().gap(px(1.)).px(px(7.)).pt(px(10.));
         nav = nav
             .child(self.sidebar_special_item(
                 "sidebar-all-files",
                 "▦",
                 "全部文件",
-                all_count,
                 current == ALL_FILES,
                 cx,
             ))
@@ -43,7 +28,6 @@ impl OopsLauncher {
                 "sidebar-explorer",
                 "🗂",
                 "资源管理器",
-                explorer_count,
                 current == FILE_EXPLORER,
                 cx,
             ))
@@ -51,7 +35,6 @@ impl OopsLauncher {
                 "sidebar-start-menu",
                 "▤",
                 "开始菜单",
-                start_count,
                 current == START_MENU,
                 cx,
             ));
@@ -65,15 +48,9 @@ impl OopsLauncher {
             .pb(px(10.));
         for category in &self.categories {
             let active = current == category.id;
-            let count = self
-                .files
-                .iter()
-                .filter(|f| f.category_id() == category.id)
-                .count();
             categories = categories.child(self.sidebar_category_item(
                 &category.id,
                 &category.name,
-                count,
                 active,
                 cx,
             ));
@@ -125,7 +102,6 @@ impl OopsLauncher {
         id: &'static str,
         glyph: &'static str,
         label: &'static str,
-        count: usize,
         active: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
@@ -190,18 +166,6 @@ impl OopsLauncher {
                 .child(glyph),
         )
         .child(div().flex_1().min_w(px(0.)).truncate().child(label))
-        .child(
-            div()
-                .flex_none()
-                .text_size(px(11.))
-                .font_weight(FontWeight::NORMAL)
-                .text_color(if active {
-                    rgb(theme.accent)
-                } else {
-                    rgb(theme.text_dim)
-                })
-                .child(count.to_string()),
-        )
         .when(active, |element| {
             element.child(
                 div()
@@ -220,7 +184,6 @@ impl OopsLauncher {
         &self,
         id: &str,
         name: &str,
-        count: usize,
         active: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
@@ -308,18 +271,6 @@ impl OopsLauncher {
                 }),
         )
         .child(div().flex_1().min_w(px(0.)).truncate().child(name.to_string()))
-        .child(
-            div()
-                .flex_none()
-                .text_size(px(11.))
-                .font_weight(FontWeight::NORMAL)
-                .text_color(if active {
-                    rgb(theme.accent)
-                } else {
-                    rgb(theme.text_dim)
-                })
-                .child(count.to_string()),
-        )
         .when(active, |element| {
             element.child(
                 div()

@@ -37,11 +37,10 @@ impl OopsLauncher {
 
     pub(super) fn render_library_toolbar(&self, cx: &mut Context<Self>) -> Div {
         let theme = self.theme();
-        let count = self.current_category_files().len();
         let current = self.state.current_category.clone();
         let is_explorer = current == FILE_EXPLORER;
 
-        let mut left = div()
+        let left = div()
             .flex()
             .items_center()
             .gap(px(9.))
@@ -54,19 +53,6 @@ impl OopsLauncher {
                     .truncate()
                     .child(self.current_title()),
             );
-        if !is_explorer {
-            left = left.child(
-                div()
-                    .flex_none()
-                    .px(px(6.))
-                    .py(px(1.))
-                    .rounded(px(10.))
-                    .bg(rgb(theme.hover))
-                    .text_size(px(11.))
-                    .text_color(rgb(theme.text_muted))
-                    .child(format!("{count} 项")),
-            );
-        }
 
         let toolbar = div()
             .flex_none()
