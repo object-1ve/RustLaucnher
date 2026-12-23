@@ -261,16 +261,11 @@ impl OopsLauncher {
         }
         item.child(
             div()
-                .flex_none()
-                .size(px(7.))
-                .rounded_full()
-                .bg(if active {
-                    rgb(theme.accent)
-                } else {
-                    rgb(theme.border)
-                }),
+                .flex_1()
+                .min_w(px(0.))
+                .truncate()
+                .child(name.to_string()),
         )
-        .child(div().flex_1().min_w(px(0.)).truncate().child(name.to_string()))
         .when(active, |element| {
             element.child(
                 div()
