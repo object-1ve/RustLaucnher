@@ -584,9 +584,7 @@ impl OopsLauncher {
                                 .text_size(px(10.))
                                 .text_color(rgb(theme.text_dim))
                                 .truncate()
-                                .child(if missing {
-                                    format!("文件不存在 · {}", file.path)
-                                } else if args.as_deref().is_some_and(|a| !a.is_empty()) {
+                                .child(if args.as_deref().is_some_and(|a| !a.is_empty()) {
                                     format!("{} · {}", file.path, args.as_deref().unwrap_or(""))
                                 } else {
                                     file.path.clone()
@@ -687,35 +685,6 @@ impl OopsLauncher {
                         .text_size(px(11.))
                         .text_color(rgb(theme.warning))
                         .child("★"),
-                );
-            }
-            if missing {
-                item = item.child(
-                    div()
-                        .absolute()
-                        .top(px(4.))
-                        .left(px(5.))
-                        .px(px(4.))
-                        .rounded(px(4.))
-                        .bg(rgb(theme.danger_soft))
-                        .text_size(px(9.))
-                        .text_color(rgb(theme.danger))
-                        .child("缺失"),
-                );
-            } else if open_count > 0 {
-                item = item.child(
-                    div()
-                        .absolute()
-                        .top(px(4.))
-                        .left(px(5.))
-                        .px(px(4.))
-                        .rounded(px(4.))
-                        .bg(rgb(theme.popup))
-                        .border_1()
-                        .border_color(rgb(theme.border_soft))
-                        .text_size(px(9.))
-                        .text_color(rgb(theme.text_dim))
-                        .child(open_count.to_string()),
                 );
             }
             let _ = id;

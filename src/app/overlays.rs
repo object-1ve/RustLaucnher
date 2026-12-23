@@ -188,7 +188,7 @@ impl OopsLauncher {
                                     .text_color(if hit.file.exists {
                                         rgb(theme.text)
                                     } else {
-                                        rgb(theme.danger)
+                                        rgb(theme.text_dim)
                                     })
                                     .truncate()
                                     .child(hit.file.title().to_string()),
@@ -198,11 +198,7 @@ impl OopsLauncher {
                                     .text_size(px(11.))
                                     .text_color(rgb(theme.text_dim))
                                     .truncate()
-                                    .child(if hit.file.exists {
-                                        hit.file.path.clone()
-                                    } else {
-                                        format!("文件不存在 · {}", hit.file.path)
-                                    }),
+                                    .child(hit.file.path.clone()),
                             ),
                     )
                     .child(
@@ -223,15 +219,6 @@ impl OopsLauncher {
                             .text_size(px(10.))
                             .text_color(rgb(theme.text_dim))
                             .child(hit.reason),
-                    );
-                }
-                if !hit.file.exists {
-                    row = row.child(
-                        div()
-                            .flex_none()
-                            .text_size(px(10.))
-                            .text_color(rgb(theme.danger))
-                            .child("缺失"),
                     );
                 }
                 rows = rows.child(row);
