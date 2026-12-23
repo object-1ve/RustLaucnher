@@ -58,6 +58,10 @@ src/
     shell.rs / titlebar.rs / sidebar.rs / library.rs   主界面布局
 ```
 
+## 图标
+
+`assets/icon.svg` 是矢量 Logo 源文件（蓝色渐变圆角底板 + 白色环形轨道 + 金色启动箭头），`assets/icon.png` 与 `assets/icon.ico` 由其渲染生成，用于窗口标题栏、关于页与 Windows 可执行文件图标。
+
 ## 与原版的差异
 
 - 在线自动更新 / 内置安装器链路未移植：当前项目没有独立的发布仓库与更新清单，原 Tauri 版的 Release 安装包也不适用于此原生二进制。其余本地功能（含单实例、托盘、自启动、全局快捷键、开始菜单扫描、资源管理器与系统通知）已对齐。
