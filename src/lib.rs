@@ -8,3 +8,4 @@ pub mod single_instance;
 pub mod storage;
 pub mod theme;
 pub mod tray;
+pub mod updater;

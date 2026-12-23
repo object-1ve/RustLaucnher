@@ -21,12 +21,14 @@ mod settings_actions;
 mod shell;
 mod sidebar;
 mod titlebar;
+mod update;
 mod widgets;
 #[cfg(test)]
 mod tests;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use gpui::{
@@ -47,14 +49,16 @@ pub(super) enum SettingsTab {
     General,
     Appearance,
     Shortcuts,
+    Update,
     About,
 }
 
 impl SettingsTab {
-    pub(super) const ALL: [SettingsTab; 4] = [
+    pub(super) const ALL: [SettingsTab; 5] = [
         SettingsTab::General,
         SettingsTab::Appearance,
         SettingsTab::Shortcuts,
+        SettingsTab::Update,
         SettingsTab::About,
     ];
 
@@ -63,6 +67,7 @@ impl SettingsTab {
             SettingsTab::General => "常规",
             SettingsTab::Appearance => "外观",
             SettingsTab::Shortcuts => "快捷键",
+            SettingsTab::Update => "更新",
             SettingsTab::About => "关于",
         }
     }
@@ -72,6 +77,7 @@ impl SettingsTab {
             SettingsTab::General => "⚙",
             SettingsTab::Appearance => "🎨",
             SettingsTab::Shortcuts => "⌨",
+            SettingsTab::Update => "⬇",
             SettingsTab::About => "ℹ",
         }
     }
@@ -251,6 +257,10 @@ pub struct OopsLauncher {
     pub(super) existence_gen: u64,
     pub(super) autostart_task_present: bool,
     pub(super) force_exit: bool,
+    pub(super) update_stage: update::UpdateStage,
+    pub(super) update_cancel: Option<Arc<AtomicBool>>,
+    pub(super) update_generation: u64,
+    pub(super) update_apply_error: Option<String>,
     pub(super) hotkey_seen: [u64; 3],
     pub(super) hotkey_errors: Vec<String>,
     pub(super) content_scroll: ScrollHandle,
@@ -375,6 +385,10 @@ impl OopsLauncher {
             existence_gen: 0,
             autostart_task_present: false,
             force_exit: false,
+            update_stage: update::UpdateStage::default(),
+            update_cancel: None,
+            update_generation: 0,
+            update_apply_error: crate::updater::take_apply_error(),
             hotkey_seen: [0; 3],
             hotkey_errors: Vec::new(),
             content_scroll: ScrollHandle::new(),
@@ -462,6 +476,7 @@ impl OopsLauncher {
         self.sync_autostart_at_startup(cx);
         self.apply_hotkeys(cx);
         self.spawn_hotkey_poll(cx);
+        self.start_update_check(false, cx);
     }
 
     /// Keep the logon scheduled task consistent with settings: re-register

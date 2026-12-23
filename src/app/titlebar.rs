@@ -217,13 +217,29 @@ impl OopsLauncher {
                         )),
                     )
                     .child(
-                        div().mr(px(5.)).child(title_button(
-                            "titlebar-settings",
-                            Glyph::Settings,
-                            false,
-                            theme,
-                            cx.listener(|this, _, _, cx| this.open_settings(cx)),
-                        )),
+                        div()
+                            .relative()
+                            .mr(px(5.))
+                            .child(title_button(
+                                "titlebar-settings",
+                                Glyph::Settings,
+                                false,
+                                theme,
+                                cx.listener(|this, _, _, cx| this.open_settings(cx)),
+                            ))
+                            .when(self.update_available(), |element| {
+                                element.child(
+                                    div()
+                                        .absolute()
+                                        .top(px(1.))
+                                        .right(px(1.))
+                                        .size(px(7.))
+                                        .rounded_full()
+                                        .bg(rgb(theme.accent))
+                                        .border_1()
+                                        .border_color(rgb(theme.frame)),
+                                )
+                            }),
                     )
                     .child(title_button(
                         "titlebar-min",

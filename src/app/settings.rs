@@ -1,4 +1,4 @@
-//! Settings modal: general, appearance, shortcuts and about tabs.
+//! Settings modal: general, appearance, shortcuts, updates and about tabs.
 
 use gpui::{
     App, ClickEvent, Context, Div, FontWeight, MouseButton, SharedString, Stateful, Window, div,
@@ -9,7 +9,7 @@ use super::{OopsLauncher, SettingsTab};
 use crate::model::{parse_css_number, parse_css_px};
 use crate::theme::{InputPalette, Theme};
 
-fn card(theme: Theme, label: &'static str, children: impl IntoElement) -> Div {
+pub(super) fn card(theme: Theme, label: &'static str, children: impl IntoElement) -> Div {
     div()
         .flex()
         .flex_col()
@@ -236,6 +236,7 @@ impl OopsLauncher {
             );
         for item in SettingsTab::ALL {
             let active = tab == item;
+            let show_update_badge = item == SettingsTab::Update && self.update_available();
             let mut row = div()
                 .id(SharedString::from(format!("settings-tab-{tab_id}", tab_id = item.label())))
                 .h(px(36.))
@@ -253,6 +254,20 @@ impl OopsLauncher {
                 }))
                 .child(div().w(px(16.)).text_center().child(item.glyph()))
                 .child(item.label());
+            if show_update_badge {
+                row = row.child(
+                    div()
+                        .ml_auto()
+                        .px(px(5.))
+                        .py(px(1.))
+                        .rounded(px(4.))
+                        .bg(rgb(theme.accent))
+                        .text_size(px(9.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(theme.on_accent))
+                        .child("新"),
+                );
+            }
             row = if active {
                 row.bg(rgb(theme.active))
                     .text_color(rgb(theme.accent))
@@ -277,6 +292,7 @@ impl OopsLauncher {
             SettingsTab::General => "配置系统集成、自启动与最近打开记录",
             SettingsTab::Appearance => "主题、强调色、图标大小与布局",
             SettingsTab::Shortcuts => "全局快捷键与通知测试",
+            SettingsTab::Update => "检查并安装 GitHub Release 中的新版本",
             SettingsTab::About => "版本信息、数据目录与快捷操作",
         };
 
@@ -284,6 +300,7 @@ impl OopsLauncher {
             SettingsTab::General => self.render_settings_general(theme, cx),
             SettingsTab::Appearance => self.render_settings_appearance(theme, cx),
             SettingsTab::Shortcuts => self.render_settings_shortcuts(theme, cx),
+            SettingsTab::Update => self.render_settings_update_tab(cx),
             SettingsTab::About => self.render_settings_about(theme, cx),
         };
 
